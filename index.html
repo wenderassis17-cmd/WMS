@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+<title>WMS Tech - Sistema de Estoque</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+body {
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: radial-gradient(circle at top left, rgba(79, 115, 255, 0.18), transparent 24%),
+              linear-gradient(180deg, #eef3fb 0%, #f8fbff 48%, #ffffff 100%);
+  padding: 20px;
+  color: #1e2c48;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-bottom: 30px;
+}
+
+h1 {
+  margin-bottom: 18px;
+  font-size: 2.4rem;
+  color: #16213e;
+  letter-spacing: -0.03em;
+}
+
+h2 {
+  font-size: 1.15rem;
+  color: #24355a;
+  margin-bottom: 18px;
+}
+
+.grid-acoes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.caixa-interacao {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 24px;
+  gap: 16px;
+  background: rgba(255,255,255,0.96);
+  border-radius: 24px;
+  margin-bottom: 24px;
+  border: 1px solid rgba(15,23,42,0.08);
+  box-shadow: 0 24px 50px rgba(15,23,42,0.08);
+}
+
+button {
+  padding: 14px 26px;
+  color: #ffffff;
+  border: none;
+  border-radius: 14px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 15px;
+  transition: transform .2s, box-shadow .2s, filter .2s;
+  width: fit-content;
+  min-width: 180px;
+  box-shadow: 0 12px 28px rgba(15,23,42,0.12);
+}
+
+button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 18px 34px rgba(15,23,42,0.15);
+}
+
+input,
+select {
+  width: 100%;
+  padding: 14px 16px;
+  font-size: 15px;
+  border: 1px solid #d9e2ef;
+  border-radius: 14px;
+  background: #f7f9fc;
+  color: #283747;
+}
+
+input:focus,
+select:focus {
+  outline: none;
+  border-color: #4f7bff;
+  box-shadow: 0 0 0 4px rgba(79,123,255,0.12);
+}
+
+button[onclick="cadastrar()"],
+button[onclick="entrada()"] {
+  background: linear-gradient(135deg, #4f7bff, #1b52f0);
+}
+
+button[onclick="saida()"],
+button[onclick="calcularFrete()"] {
+  background: linear-gradient(135deg, #1b66d0, #2450d7);
+}
+
+.btn-excluir {
+  background: #ff5b7d;
+  padding: 10px 16px;
+  min-width: auto;
+}
+
+.btn-limpar {
+  background: #eb4d4b;
+  margin-top: 30px;
+  min-width: 250px;
+  border-radius: 14px;
+  box-shadow: 0 14px 28px rgba(235,77,75,0.25);
+}
+
+.tabs {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  background: rgba(255,255,255,0.88);
+  padding: 14px;
+  border-radius: 20px;
+  border: 1px solid rgba(15,23,42,0.08);
+}
+
+.tab {
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
+  font-weight: 700;
+  color: #344054;
+  transition: background .25s, color .25s, transform .25s;
+}
+
+.tab:hover {
+  transform: translateY(-1px);
+}
+
+.tab.active {
+  background: #1b52f0;
+  color: white;
+  border-color: transparent;
+}
+
+.painel {
+  display: none;
+}
+
+.painel.ativo {
+  display: block;
+}
+
+table {
+  width: 100%;
+  background: white;
+  border-collapse: collapse;
+  margin-top: 10px;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 20px 40px rgba(15,23,42,0.08);
+}
+
+th,
+td {
+  padding: 16px 14px;
+  border-bottom: 1px solid #edf2f7;
+  text-align: center;
+}
+
+th {
+  background: #1b52f0;
+  color: white;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+}
+
+td {
+  background: #ffffff;
+  color: #334155;
+}
+
+tr:nth-child(even) td {
+  background: #f8fbff;
+}
+
+.busca-container {
+  position: relative;
+}
+
+.dropdown-busca {
+  display: none;
+  position: absolute;
+  width: 100%;
+  background: white;
+  border: 1px solid #d9e2ef;
+  max-height: 240px;
+  overflow-y: auto;
+  z-index: 100;
+  border-radius: 16px;
+  box-shadow: 0 22px 48px rgba(15,23,42,0.12);
+}
+
+.dropdown-item {
+  padding: 14px;
+  cursor: pointer;
+  color: #334155;
+}
+
+.dropdown-item:hover {
+  background: #eff4ff;
+}
+
+.container-resultado-frete {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  margin-top: 15px;
+}
+
+#mapa {
+  height: 520px;
+  width: 100%;
+  border-radius: 20px;
+  border: 1px solid rgba(31,80,255,0.16);
+  background: #f4f7ff;
+  box-shadow: 0 22px 54px rgba(31,80,255,0.08);
+  display: none;
+}
+
+.card-rota {
+  background: linear-gradient(180deg, #ffffff, #f6f9ff);
+  border: none;
+  border-radius: 20px;
+  padding: 18px;
+  margin-bottom: 10px;
+  box-shadow: 0 18px 40px rgba(15,23,42,0.06);
+}
+
+@media (max-width: 800px) {
+  .grid-acoes,
+  .container-resultado-frete {
+    grid-template-columns: 1fr;
+  }
+  button {
+    width: 100%;
+  }
+  .tabs {
+    padding: 12px;
+  }
+}
+</style>
+</head>
+
+<body onload="atualizar(); atualizarMovimentacoes(); atualizarDropdowns();">
+
+<main>
+
+<h1>Sistema de Estoque (WMS)</h1>
+
+<section class="caixa-interacao">
+<h2>Cadastrar Produto</h2>
+<input type="text" id="nome" placeholder="Nome do produto">
+<input type="text" id="codigo" placeholder="Código do produto">
+<button onclick="cadastrar()">Cadastrar</button>
+</section>
+
+<div class="grid-acoes">
+<section class="caixa-interacao">
+<h2>Registrar Entrada</h2>
+<select id="produtoEntrada">
+  <option value="">Selecione o produto...</option>
+</select>
+<input type="number" id="qtdEntrada" placeholder="Quantidade">
+<button onclick="entrada()">Confirmar Entrada</button>
+</section>
+
+<section class="caixa-interacao">
+<h2>Registrar Saída</h2>
+<select id="produtoSaida">
+  <option value="">Selecione o produto...</option>
+</select>
+<input type="number" id="qtdSaida" placeholder="Quantidade">
+<button onclick="saida()">Confirmar Saída</button>
+</section>
+</div>
+
+<section class="caixa-interacao">
+<h2>Buscar no Estoque</h2>
+<div class="busca-container">
+<input type="text" id="busca" placeholder="Digite o nome..." onkeyup="buscar()" autocomplete="off" />
+<div id="dropdown-busca" class="dropdown-busca"></div>
+</div>
+</section>
+
+<div class="tabs">
+<div class="tab active" data-aba="produtos" onclick="trocarAba('produtos')">Produtos</div>
+<div class="tab" data-aba="movimentacoes" onclick="trocarAba('movimentacoes')">Movimentações</div>
+<div class="tab" data-aba="frete" onclick="trocarAba('frete')">Frete</div>
+</div>
+
+<section id="painel-produtos" class="painel ativo">
+<h2>Lista de Produtos</h2>
+<table>
+<thead>
+<tr>
+<th>Produto</th>
+<th>Código</th>
+<th>Quantidade</th>
+<th>Ação</th>
+</tr>
+</thead>
+<tbody id="tabela"></tbody>
+</table>
+</section>
+
+<section id="painel-movimentacoes" class="painel">
+<h2>Movimentações</h2>
+<table>
+<thead>
+<tr>
+<th>Produto</th>
+<th>Tipo</th>
+<th>Qtd</th>
+<th>Data</th>
+<th>Saldo</th>
+</tr>
+</thead>
+<tbody id="tabela-movimentacoes"></tbody>
+</table>
+</section>
+
+<section id="painel-frete" class="painel">
+<h2>Calcular Frete de Transporte</h2>
+<div class="caixa-interacao">
+<input type="text" id="origemFrete" placeholder="Ex: Av. Paulista, São Paulo" />
+<input type="text" id="destinoFrete" placeholder="Ex: Campinas, SP" />
+<input type="number" id="pesoFrete" placeholder="Peso Total da Carga (kg)" />
+
+<select id="tipoFrete">
+<option value="Normal">Carga Consolidada (Normal)</option>
+<option value="Expresso">Carga Dedicada (Expresso)</option>
+</select>
+
+<button onclick="calcularFrete()">Calcular Rotas Comerciais</button>
+
+<div class="container-resultado-frete">
+  <div id="resultadoFrete"></div>
+  <div id="mapa"></div>
+</div>
+</div>
+</section>
+
+<button class="btn-limpar" onclick="limparStorage()">Apagar tudo</button>
+
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+let produtos = JSON.parse(localStorage.getItem("produtos")) || [];
+let movimentacoes = JSON.parse(localStorage.getItem("movimentacoes")) || [];
+let tempoDigitacao;
+let mapInstance = null;
+
+function salvar() {
+  localStorage.setItem("produtos", JSON.stringify(produtos));
+  localStorage.setItem("movimentacoes", JSON.stringify(movimentacoes));
+}
+
+function atualizarDropdowns() {
+  let selectEntrada = document.getElementById("produtoEntrada");
+  let selectSaida = document.getElementById("produtoSaida");
+  
+  let opcoes = '<option value="">Selecione o produto...</option>';
+  for (let p of produtos) {
+    opcoes += `<option value="${p.nome}">${p.nome} (${p.codigo})</option>`;
+  }
+  
+  selectEntrada.innerHTML = opcoes;
+  selectSaida.innerHTML = opcoes;
+}
+
+function cadastrar() {
+  let nome = document.getElementById("nome").value.trim();
+  let codigo = document.getElementById("codigo").value.trim();
+  if (!nome || !codigo) return alert("Preencha os campos de cadastro.");
+  
+  if (produtos.some(p => p.nome.toLowerCase() === nome.toLowerCase())) {
+    return alert("Este produto já está cadastrado.");
+  }
+
+  produtos.push({ nome, codigo, quantidade: 0 });
+  salvar(); atualizar(); atualizarDropdowns(); limparInput();
+}
+
+function entrada() {
+  let nome = document.getElementById("produtoEntrada").value;
+  let qtd = parseInt(document.getElementById("qtdEntrada").value);
+  if (!nome) return alert("Selecione um produto.");
+  if (!qtd || qtd <= 0) return alert("Quantidade inválida.");
+  
+  let prod = produtos.find(p => p.nome === nome);
+  if (!prod) return alert("Produto não encontrado.");
+  
+  prod.quantidade += qtd;
+  registrarMovimento(prod, "Entrada", qtd);
+  salvar(); atualizar(); atualizarMovimentacoes(); limparInput();
+}
+
+function saida() {
+  let nome = document.getElementById("produtoSaida").value;
+  let qtd = parseInt(document.getElementById("qtdSaida").value);
+  if (!nome) return alert("Selecione um produto.");
+  if (!qtd || qtd <= 0) return alert("Quantidade inválida.");
+  
+  let prod = produtos.find(p => p.nome === nome);
+  if (!prod) return alert("Produto não encontrado.");
+  if (prod.quantidade < qtd) return alert("Estoque insuficiente.");
+  
+  prod.quantidade -= qtd;
+  registrarMovimento(prod, "Saída", qtd);
+  salvar(); atualizar(); atualizarMovimentacoes(); limparInput();
+}
+
+function atualizar(lista = produtos) {
+  let tabela = document.getElementById("tabela");
+  tabela.innerHTML = "";
+  
+  let listaOrdenada = [...lista].sort((a, b) => a.nome.localeCompare(b.nome));
+  
+  for (let p of listaOrdenada) {
+    tabela.innerHTML += `
+      <tr>
+        <td>${p.nome}</td>
+        <td>${p.codigo}</td>
+        <td>${p.quantidade}</td>
+        <td><button class="btn-excluir" onclick="excluirProduto('${p.codigo}')">Excluir</button></td>
+      </tr>
+    `;
+  }
+}
+
+function excluirProduto(codigo) {
+  if (!confirm("Deseja apagar esse produto?")) return;
+
+  produtos = produtos.filter(p => p.codigo !== codigo);
+  salvar(); atualizar(); atualizarDropdowns();
+}
+
+async function buscar() {
+  let texto = document.getElementById("busca").value.toLowerCase();
+  clearTimeout(tempoDigitacao);
+  if (texto === "") { atualizar(); fecharDropdown(); return; }
+  tempoDigitacao = setTimeout(() => {
+    let filtrados = produtos.filter(p => p.nome.toLowerCase().includes(texto));
+    mostrarDropdown(filtrados);
+  }, 300);
+}
+
+function mostrarDropdown(lista) {
+  let dropdown = document.getElementById("dropdown-busca");
+  dropdown.innerHTML = "";
+  if (lista.length === 0) { fecharDropdown(); return; }
+  for (let p of lista) {
+    let item = document.createElement("div");
+    item.className = "dropdown-item";
+    item.textContent = `${p.nome} - Estoque: ${p.quantidade}`;
+    item.onclick = function () {
+      document.getElementById("busca").value = p.nome;
+      atualizar([p]); fecharDropdown();
+    };
+    dropdown.appendChild(item);
+  }
+  dropdown.style.display = "block";
+}
+
+function fecharDropdown() {
+  let dropdown = document.getElementById("dropdown-busca");
+  dropdown.style.display = "none"; dropdown.innerHTML = "";
+}
+
+function limparInput() {
+  document.querySelectorAll("input").forEach(i => i.value = "");
+  document.getElementById("produtoEntrada").value = "";
+  document.getElementById("produtoSaida").value = "";
+}
+
+function limparStorage() {
+  if (!confirm("Apagar tudo?")) return;
+  localStorage.clear(); produtos = []; movimentacoes = [];
+  atualizar(); atualizarMovimentacoes(); atualizarDropdowns();
+}
+
+function trocarAba(aba) {
+  document.querySelectorAll(".tab").forEach(el => {
+    el.classList.toggle("active", el.dataset.aba === aba);
+  });
+  document.querySelectorAll(".painel").forEach(el => el.classList.remove("ativo"));
+  document.getElementById("painel-" + aba).classList.add("ativo");
+  if (aba === 'frete' && mapInstance) {
+    setTimeout(() => mapInstance.invalidateSize(), 200);
+  }
+}
+
+function registrarMovimento(prod, tipo, qtd) {
+  movimentacoes.push({
+    produto: prod.nome, tipo, quantidade: qtd, saldo: prod.quantidade, data: new Date().toLocaleString("pt-BR")
+  });
+}
+
+function atualizarMovimentacoes() {
+  let tabela = document.getElementById("tabela-movimentacoes");
+  tabela.innerHTML = "";
+  let lista = [...movimentacoes].reverse();
+  for (let m of lista) {
+    tabela.innerHTML += `
+      <tr>
+        <td>${m.produto}</td><td>${m.tipo}</td><td>${m.quantidade}</td><td>${m.data}</td><td>${m.saldo}</td>
+      </tr>
+    `;
+  }
+}
+
+async function calcularFrete() {
+  let origen = document.getElementById("origemFrete").value.trim();
+  let destino = document.getElementById("destinoFrete").value.trim();
+  let peso = parseFloat(document.getElementById("pesoFrete").value);
+  let tipo = document.getElementById("tipoFrete").value;
+  let resultado = document.getElementById("resultadoFrete");
+  let mapaDiv = document.getElementById("mapa");
+
+  if (!origen || !destino || !peso || peso <= 0) {
+    return alert("Por favor, preencha corretamente todos os campos de rotas e peso.");
+  }
+
+  resultado.innerHTML = "Processando vias e alternativas de tráfego vigentes...";
+  mapaDiv.style.display = "none";
+
+  try {
+    async function buscarCoordenadas(endereco) {
+      let url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(endereco)}`;
+      let response = await fetch(url);
+      let data = await response.json();
+      if (!data || data.length === 0) throw new Error("Local não encontrado.");
+      return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
+    }
+
+    let origemCoord = await buscarCoordenadas(origen);
+    let destinoCoord = await buscarCoordenadas(destino);
+
+    let rotaUrl = `https://router.project-osrm.org/route/v1/driving/${origemCoord.lon},${origemCoord.lat};${destinoCoord.lon},${destinoCoord.lat}?overview=full&geometries=geojson&alternatives=true`;
+
+    let rotaResponse = await fetch(rotaUrl);
+    let rotaData = await rotaResponse.json();
+
+    if (!rotaData.routes || rotaData.routes.length === 0) {
+      resultado.innerHTML = "Não foi possível traçar caminhos viáveis entre os pontos indicados.";
+      return;
+    }
+
+    resultado.innerHTML = `
+      <div style="border-left: 4px solid #e67e22; padding-left: 10px; margin-bottom: 15px;">
+        <strong style="color: #e67e22;">🚚 DIRETRIZES DE TRANSPORTE COMERCIAL</strong><br>
+        <span style="font-size: 11px; color: #666;">Trajetos em conformidade com as diretrizes rodoviárias nacionais vigentes.</span>
+      </div>
+    `;
+
+    mapaDiv.style.display = "block";
+
+    if (mapInstance) {
+      mapInstance.remove();
+      mapInstance = null;
+    }
+
+    mapInstance = L.map('mapa');
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap'
+    }).addTo(mapInstance);
+
+    let iconeOrigem = L.divIcon({
+      html: `<div style="background-color: #e67e22; color: white; padding: 4px 6px; border-radius: 4px; font-weight: bold; border: 1px solid #fff; white-space: nowrap; font-size: 11px; box-shadow: 1px 1px 4px rgba(0,0,0,0.3)">CD ORIGEM</div>`,
+      className: 'custom-pin',
+      iconSize: [75, 25],
+      iconAnchor: [37, 12]
+    });
+
+    let iconeDestino = L.divIcon({
+      html: `<div style="background-color: #2ecc71; color: white; padding: 4px 6px; border-radius: 4px; font-weight: bold; border: 1px solid #fff; white-space: nowrap; font-size: 11px; box-shadow: 1px 1px 4px rgba(0,0,0,0.3)">📍 ENTREGA</div>`,
+      className: 'custom-pin',
+      iconSize: [75, 25],
+      iconAnchor: [37, 12]
+    });
+
+    L.marker([origemCoord.lat, origemCoord.lon], {icon: iconeOrigem}).addTo(mapInstance);
+    L.marker([destinoCoord.lat, destinoCoord.lon], {icon: iconeDestino}).addTo(mapInstance);
+
+    let grupoVias = [];
+    let camadasRotas = {};
+
+    // ALTERAÇÃO FEITA AQUI
+    // Agora usa apenas rotas reais retornadas pela API
+    let listaRotas = [...rotaData.routes];
+
+    let totalRotas = Math.min(listaRotas.length, 2);
+
+    for (let i = 0; i < totalRotas; i++) {
+
+      let rota = listaRotas[i];
+      let distanciaKm = rota.distance / 1000;
+
+      let taxaBase = i === 0 ? 25.0 : 30.0;
+      let custoPeso = peso * 1.5;
+      let custoDistancia = distanciaKm * 1.85;
+      let adicional = tipo === "Expresso" ? 45 : 0;
+      let valorTotal = taxaBase + custoPeso + custoDistancia + adicional;
+
+      let ehPrincipal = (i === 0);
+
+      let corLinha = ehPrincipal ? '#d35400' : '#1b66d0';
+      let padraoTracejado = ehPrincipal ? '1, 0' : '6, 6';
+
+      resultado.innerHTML += `
+        <div class="card-rota" style="border-top: 4px solid ${corLinha};">
+          <strong>${ehPrincipal ? 'Opção 1: Rota Principal (Via Expressa)' : 'Opção 2: Rota Alternativa (Contingência)'}</strong><br>
+          Distância: ${distanciaKm.toFixed(1)} km<br>
+          Custo Previsto: ${formatarMoeda(valorTotal)}<br>
+          <span style="font-size: 11px; color: #555;">
+            ● ${ehPrincipal ? 'Diretriz expressa otimizada para circulação.' : 'Alternativa aplicável para desvios em áreas restritas.'}
+          </span>
+        </div>
+      `;
+
+      let coordenadasLinha = rota.geometry.coordinates.map(coord => [coord[1], coord[0]]);
+
+      let polylineRota = L.polyline(coordenadasLinha, {
+        color: corLinha,
+        weight: 6,
+        opacity: ehPrincipal ? 0.95 : 0.9,
+        dashArray: padraoTracejado,
+        lineJoin: 'round'
+      });
+
+      if (ehPrincipal) {
+        polylineRota.addTo(mapInstance);
+      }
+
+      polylineRota.bindPopup(
+        `<b>${ehPrincipal ? 'Percurso Principal' : 'Percurso Alternativo'}</b><br>${distanciaKm.toFixed(1)} km`
+      );
+
+      grupoVias.push(polylineRota);
+
+      let labelFiltro = ehPrincipal ? "🟧 Rota Principal" : "🟦 Rota Alternativa";
+      camadasRotas[labelFiltro] = polylineRota;
+    }
+
+    // ALTERAÇÃO FEITA AQUI
+    // Só mostra seletor se existir rota alternativa real
+    if (Object.keys(camadasRotas).length > 1) {
+      L.control.layers(camadasRotas, null, { collapsed: false }).addTo(mapInstance);
+    }
+
+    let bounds = L.featureGroup(grupoVias).getBounds();
+
+    mapInstance.fitBounds(bounds, {
+      padding: [40, 40]
+    });
+
+  } catch (erro) {
+    console.error(erro);
+    resultado.innerHTML = "Erro ao localizar os locais ou calcular as linhas de tráfego. Verifique a grafia.";
+  }
+}
+
+function formatarMoeda(valor) {
+  return valor.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL"
+  });
+}
+</script>
+</body>
+</html>
